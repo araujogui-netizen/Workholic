@@ -399,16 +399,22 @@ C("Side_Bridge","Prancha lateral","Abdômen","Oblíquos","Peso do corpo","Apoiad
 const CATBY={};CAT.forEach(c=>{CATBY[norm(c.n)]=c;PHOTO[norm(c.n)]=c.id});
 const GROUPS=["Todos","Pernas","Glúteos","Costas","Peito","Ombros","Bíceps","Tríceps","Abdômen"];
 const fold=s=>String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
-ui.exq="";ui.exg="Todos";ui.exo=null;ui.pick=null;ui.exmsg="";
+ui.exq="";ui.exg="Todos";ui.exo=null;ui.pick=null;ui.pickA=null;ui.exmsg="";
 
 function exList(){
   const q=fold(ui.exq||"").trim(),l=CAT.filter(c=>(ui.exg==="Todos"||c.g===ui.exg)&&(!q||fold(c.n+" "+c.m+" "+c.eq+" "+c.g).includes(q)));
   return l.length?l.map(c=>`<button class="exitem" data-a="exopen" data-id="${esc(c.id)}"><span class="pic"><img src="ex/${esc(c.id)}-0.jpg" alt="" loading="lazy" data-nf="1"></span><span class="grow"><b>${esc(c.n)}</b><span class="tiny muted" style="display:block">${esc(c.m)} · ${esc(c.eq)}</span></span></button>`).join(""):`<div class="empty">Nada encontrado. Tente outro nome, como "supino" ou "glúteo".</div>`;
 }
+function pickBanner(){
+  if(!ui.pickA||!S.active)return"";const sw=ui.pickA.mode==="swap",cur=sw&&S.active.ex[ui.pickA.i];
+  return`<div class="card"><b>${sw?"Trocar "+esc(cur?cur.n:"exercício"):"Adicionar ao treino em andamento"}</b>
+   <div class="row" style="margin-top:8px"><input id="exfree" placeholder="Digite um nome livre (opcional)" aria-label="Nome do exercício"><button class="btn-p" data-a="afree">Usar</button></div>
+   <div class="note">Ou escolha no catálogo abaixo. A mudança vale só para este treino.</div>
+   <div class="row" style="margin-top:8px"><button data-a="apcancel">Cancelar</button></div></div>`}
 function vEx(){
   if(ui.exo){const c=CAT.find(x=>x.id===ui.exo);if(c)return vExDetail(c);ui.exo=null}
   const pk=ui.pick&&S.cfg.plan.find(d=>d.id===ui.pick);
-  return head("Catálogo")+`<div class="card"><input id="exq" type="search" placeholder="Buscar máquina ou exercício" data-f="exq" value="${esc(ui.exq)}" aria-label="Buscar exercício" autocomplete="off">
+  return head("Catálogo")+pickBanner()+`<div class="card"><input id="exq" type="search" placeholder="Buscar máquina ou exercício" data-f="exq" value="${esc(ui.exq)}" aria-label="Buscar exercício" autocomplete="off">
    <div class="opts" style="margin-top:10px">${GROUPS.map(g=>`<button data-a="exg" data-v="${g}" class="${ui.exg===g?"on":""}">${g}</button>`).join("")}</div>
    ${pk?`<div class="note">Escolha o exercício que entra em: <b>${esc(pk.name)}</b></div>`:""}</div>
    <div id="exl">${exList()}</div>`;
@@ -421,6 +427,7 @@ function vExDetail(c){
    <h3 style="margin-top:14px">Como fazer</h3><p style="margin:6px 0 0">${esc(c.t)}</p>
    <div class="note">Sugestão: ${esc(c.r)}. Comece com carga leve para aprender o movimento antes de aumentar o peso. Na dúvida, peça ajuda a um instrutor da academia.</div>
    <div class="row" style="margin-top:12px"><a class="lnk" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent("como fazer "+c.n+" execução correta")}">Ver vídeo no YouTube</a></div></div>
+   ${ui.pickA&&S.active?`<div class="card"><button class="btn-p" style="width:100%" data-a="apick" data-id="${esc(c.id)}">${ui.pickA.mode==="swap"?"Trocar por este exercício":"Adicionar ao treino em andamento"}</button></div>`:""}
    <div class="card"><h3>Adicionar a um treino</h3>
    ${days.length?`<select id="exday" aria-label="Treino" style="margin-top:8px">${days.map(d=>`<option value="${esc(d.id)}" ${d.id===sel?"selected":""}>${esc(d.name)}</option>`).join("")}</select>
    <div class="row" style="margin-top:10px"><button class="btn-p grow" data-a="exadd2" data-id="${esc(c.id)}">Adicionar</button></div>`:`<div class="note">Crie seu plano primeiro para poder adicionar exercícios.</div>`}
@@ -523,12 +530,13 @@ function vActive(){
     <div class="seg">${[60,90,120,180].map(s=>`<button data-a="restsec" data-s="${s}" class="${a.restSec===s?"on":""}">${s>=120?s/60+" min":s+" s"}</button>`).join("")}</div></div>
   ${a.ex.map((e,i)=>{const lt=lastOf(e.n);return`<div class="card ex"><div class="exh"><div class="pic">${pic(e.p,e.n)}</div>
      <div class="grow"><h3>${esc(e.n)}</h3><div class="small muted">${esc(e.m||"")}${e.r?" · meta "+esc(e.r):""}</div>
-     ${CATBY[norm(e.n)]?`<button class="btn-s btn-g" data-a="exhow" data-n="${esc(e.n)}" style="margin:4px 0 2px">Como fazer</button>`:""}<div class="tiny muted">${lt?"Última vez: "+lt.sets.map(s=>`${esc(s.reps||"?")}×${esc(s.kg||"?")}kg`).join(" · "):"Primeira vez registrada"}</div></div></div>
+     <div class="row wrap" style="margin:4px 0 2px;gap:6px">${CATBY[norm(e.n)]?`<button class="btn-s btn-g" data-a="exhow" data-n="${esc(e.n)}">Como fazer</button>`:""}<button class="btn-s" data-a="aswap" data-i="${i}">Trocar</button><button class="btn-s btn-w" data-a="arm" data-i="${i}">${ui.confirm==="arm"+i?"Confirmar remoção":"Remover"}</button></div><div class="tiny muted">${lt?"Última vez: "+lt.sets.map(s=>`${esc(s.reps||"?")}×${esc(s.kg||"?")}kg`).join(" · "):"Primeira vez registrada"}</div></div></div>
      <div class="sets">${a.sets[i].map((s,j)=>`<div class="set ${s.done?"done":""}"><div class="n">${j+1}</div>
        <input inputmode="decimal" placeholder="kg" aria-label="Carga em kg" data-f="kg" data-i="${i}" data-j="${j}" value="${esc(s.kg)}">
        <input inputmode="numeric" placeholder="reps" aria-label="Repetições" data-f="reps" data-i="${i}" data-j="${j}" value="${esc(s.reps)}">
        <button class="ck" data-a="setdone" data-i="${i}" data-j="${j}" aria-label="Concluir série">✓</button></div>`).join("")}
        <div class="row" style="margin-top:10px"><button class="btn-s" data-a="setadd" data-i="${i}">+ série</button>${a.sets[i].length>1?`<button class="btn-s btn-g" data-a="setrm" data-i="${i}">− série</button>`:""}</div></div></div>`}).join("")}
+  <div class="row" style="margin-bottom:12px"><button class="grow" data-a="aadd">+ Exercício neste treino</button></div>
   <div class="row"><button class="btn-w" data-a="cancel">Descartar</button><button class="btn-p grow" data-a="finish">Finalizar treino</button></div>
   ${ui.msg?`<div class="note down">${esc(ui.msg)}</div>`:""}`;
 }
@@ -791,6 +799,17 @@ function act(a,b){
   switch(a){
    case"reload":location.reload();return;
    case"cheerok":$("#cheer").hidden=true;return;
+   case"aadd":ui.pickA={mode:"add"};ui.exo=null;ui.view="ex";render();window.scrollTo(0,0);return;
+   case"aswap":ui.pickA={mode:"swap",i:+D.i};ui.exo=null;ui.view="ex";render();window.scrollTo(0,0);return;
+   case"apcancel":ui.pickA=null;ui.exo=null;ui.view="treino";render();return;
+   case"arm":{const i=+D.i;if(ui.confirm==="arm"+i){ui.confirm=null;A.ex.splice(i,1);A.sets.splice(i,1);putActive();render()}else{ui.confirm="arm"+i;render();setTimeout(()=>{if(ui.confirm==="arm"+i){ui.confirm=null;if(S.active&&ui.view==="treino")render()}},3000)}return}
+   case"apick":case"afree":{
+     let e;if(a==="apick"){const c=CAT.find(x=>x.id===D.id);if(!c)return;e={n:c.n,p:"dumbbell",m:c.m,r:c.r}}
+     else{const v=($("#exfree")||{value:""}).value.trim();if(!v){const f=$("#exfree");f&&f.focus();return}const c=CATBY[norm(v)];e=c?{n:c.n,p:"dumbbell",m:c.m,r:c.r}:{n:v,p:"dumbbell",m:""}}
+     if(!A||!ui.pickA){ui.pickA=null;ui.view="treino";render();return}
+     const lt=lastOf(e.n),sets=lt?lt.sets.map(s=>({kg:String(s.kg??""),reps:String(s.reps??""),done:false})):[0,1,2].map(()=>({kg:"",reps:"",done:false}));
+     if(ui.pickA.mode==="swap"&&A.ex[ui.pickA.i]){A.ex[ui.pickA.i]=e;A.sets[ui.pickA.i]=sets}else{A.ex.push(e);A.sets.push(sets)}
+     ui.pickA=null;ui.exo=null;ui.view="treino";ui.confirm=null;putActive();render();window.scrollTo(0,0);return}
    case"exg":ui.exg=D.v;render();return;
    case"exopen":ui.exo=D.id;ui.exmsg="";render();window.scrollTo(0,0);return;
    case"exback":ui.exo=null;render();return;
@@ -810,7 +829,7 @@ function act(a,b){
    case"obgen":obGen();return;
    case"obstart":obStart();return;
    case"redo":ui.ob=newOb();render();return;
-   case"nav":ui.view=D.v;ui.edit=null;ui.confirm=null;render();return;
+   case"nav":ui.view=D.v;ui.edit=null;ui.confirm=null;ui.pick=null;ui.pickA=null;render();return;
    case"start":startWorkout(D.d);return;
    case"edit":ui.edit=D.d;render();return;
    case"editdone":ui.edit=null;putCfg();render();return;
