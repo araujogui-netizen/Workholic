@@ -24,7 +24,7 @@ html{color-scheme:light}body{margin:0}img{max-width:100%}
 html,body{background-color:var(--bg);color:var(--fg)}
 body{background-image:url("bg-tall.jpg");background-size:min(100%,560px) auto;background-repeat:repeat;background-position:top center}
 @media (min-width:700px){body{background-image:url("bg-wide.jpg");background-size:1100px auto}}
-.top{background:rgba(255,255,255,.9);border-radius:14px;padding:8px 10px}
+.top{background:rgba(255,255,255,.9);background:color-mix(in srgb,var(--bg) 90%,transparent);border-radius:14px;padding:8px 10px}
 body{font-family:var(--font);font-size:15px;line-height:1.4;margin:0;padding-block:0 0;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));-webkit-tap-highlight-color:transparent}
 #app{max-width:560px;margin:0 auto;padding-block:14px 150px}
@@ -129,11 +129,15 @@ svg.chart .dt{fill:var(--accent)}
 #upd{position:fixed;top:8px;left:12px;right:12px;z-index:60;max-width:536px;margin:0 auto}#upd button{width:100%;background:var(--accent);color:#fff;font-weight:600;border:none;box-shadow:0 4px 16px rgba(0,0,0,.25)}
 #bgimg{position:fixed;inset:0;z-index:-1;background-size:cover;background-position:center}
 #bgimg::after{content:"";position:absolute;inset:0;background:rgba(255,255,255,.22)}
-body.cbg{background-image:none!important}
+body.cbg{background:transparent!important}
 .bgt{width:56px;height:56px;border-radius:12px;background-size:cover;background-position:center;padding:0;font-size:12px;min-height:56px;border:2px solid var(--line)}.bgt.on{border-color:var(--accent)}
-.bgw{position:relative;display:inline-block}.bgx{position:absolute;top:-8px;right:-8px;width:26px;height:26px;min-height:26px;padding:0;border-radius:50%;font-size:12px;background:#fff}
-.btn-lbl{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:0 14px;border:1px dashed var(--accent);border-radius:12px;color:var(--accent);font-weight:600;cursor:pointer;background:#fff}
+.bgw{position:relative;display:inline-block}.bgx{position:absolute;top:-8px;right:-8px;width:26px;height:26px;min-height:26px;padding:0;border-radius:50%;font-size:12px;background:var(--surface2);color:var(--fg)}
+.btn-lbl{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:0 14px;border:1px dashed var(--accent);border-radius:12px;color:var(--accent);font-weight:600;cursor:pointer;background:var(--surface2)}
 .bgbox{margin-top:12px}
+.cprow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.cprow:first-of-type{border-top:none}
+.cprow input[type=color]{width:64px;height:40px;padding:2px;min-height:40px;border-radius:10px;cursor:pointer}
+.pres{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}.pres button{display:flex;align-items:center;gap:6px;padding:6px 10px;min-height:38px}
+.pres i{width:14px;height:14px;border-radius:50%;display:inline-block;border:1px solid rgba(0,0,0,.2)}
 nav button{font-size:11px}
 </style>
 </head><body>
@@ -481,6 +485,35 @@ async function addBg(files){
   if(!saveBg()){BG.list.pop();BG.sel=BG.list.length-1;ui.bgmsg="Sem espaço para guardar essa foto. Remova alguma.";saveBg()}
   applyBg();if(ui.ob)ui.ob.keep=true;render();
 }
+const THK="fit.plan.theme";let THEME={};
+const TDEF={accent:"#e6407e",sec:"#2d7fd1",surface:"#fff3b3",ink:"#ffd1e3",bg:"#ffffff",fg:"#2b1b2e"};
+const TLAB={accent:"Cor principal (botões e destaques)",sec:"Cor secundária (botões leves e detalhes)",surface:"Caixas",ink:"Cartão do topo",bg:"Fundo (sem foto)",fg:"Texto"};
+const TPRE=[["Padrão",{}],["Azul",{accent:"#1f6fd1",sec:"#e07a1f",surface:"#e3f0ff",ink:"#c9e1ff",bg:"#ffffff",fg:"#12233b"}],["Verde",{accent:"#1f9d6b",sec:"#d1801f",surface:"#e2f6ea",ink:"#c5ecd5",bg:"#ffffff",fg:"#12301f"}],["Roxo",{accent:"#7a3fd1",sec:"#e0409a",surface:"#efe6ff",ink:"#dccbff",bg:"#ffffff",fg:"#241238"}],["Escuro",{accent:"#ff6a2b",sec:"#4cc7e0",surface:"#2a2430",ink:"#3a3142",bg:"#141018",fg:"#f5f0f7"}]];
+const hx=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+const hh=a=>"#"+a.map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,"0")).join("");
+const mixc=(a,b,t)=>{const x=hx(a),y=hx(b);return hh(x.map((v,i)=>v*(1-t)+y[i]*t))};
+const lum=c=>{const[r,g,b]=hx(c).map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*r+.7152*g+.0722*b};
+const onc=c=>lum(c)>.4?"#1c1c1c":"#ffffff";
+function loadTheme(){try{const j=JSON.parse(localStorage.getItem(THK)||"{}");THEME={};Object.keys(TDEF).forEach(k=>{if(/^#[0-9a-f]{6}$/i.test(j[k]||""))THEME[k]=j[k].toLowerCase()})}catch(e){THEME={}}}
+function saveTheme(){try{localStorage.setItem(THK,JSON.stringify(THEME))}catch(e){}}
+function applyTheme(){
+  const st=document.documentElement.style,T=THEME,has=k=>!!T[k];
+  const set=(n,v)=>{if(v)st.setProperty(n,v);else st.removeProperty(n)};
+  const bg=T.bg||TDEF.bg,sf=T.surface||TDEF.surface,fg=T.fg||TDEF.fg;
+  set("--accent",T.accent);set("--accent-fg",has("accent")?onc(T.accent):"");set("--accent-soft",has("accent")?mixc(T.accent,bg,.8):"");
+  set("--warn",T.sec);set("--warn-soft",has("sec")?mixc(T.sec,bg,.85):"");set("--sky",has("sec")?mixc(T.sec,"#ffffff",.45):"");
+  set("--surface",T.surface);set("--surface2",has("surface")?mixc(T.surface,onc(sf)==="#ffffff"?"#000000":"#ffffff",.3):"");set("--line",has("surface")?mixc(T.surface,onc(sf),.16):"");
+  set("--ink",T.ink);set("--ink-fg",has("ink")?onc(T.ink):"");set("--ink-muted",has("ink")?mixc(onc(T.ink),T.ink,.35):"");set("--ink-soft",has("ink")?(onc(T.ink)==="#ffffff"?"rgba(255,255,255,.14)":"rgba(255,255,255,.65)"):"");
+  set("--bg",T.bg);set("--fg",T.fg);set("--muted",(has("fg")||has("bg"))?mixc(fg,bg,.45):"");
+  st.colorScheme=lum(bg)<.3?"dark":"light";
+}
+function themeCard(){
+  return`<div class="card"><h2 style="margin-bottom:6px">Cores do tema</h2>
+   <div class="small muted">Escolha um modelo pronto ou ajuste cada cor. Vale só neste aparelho.</div>
+   <div class="pres">${TPRE.map(([n,v],i)=>`<button data-a="thpre" data-i="${i}"><i style="background:${esc(v.accent||TDEF.accent)}"></i><i style="background:${esc(v.surface||TDEF.surface)}"></i>${esc(n)}</button>`).join("")}</div>
+   ${Object.keys(TDEF).map(k=>`<div class="cprow"><label for="th-${k}">${esc(TLAB[k])}</label><input type="color" id="th-${k}" data-f="theme" data-k="${k}" value="${esc(THEME[k]||TDEF[k])}"></div>`).join("")}
+   <div class="note">Com foto de fundo, a cor de fundo fica escondida atrás da foto.</div></div>`;
+}
 function bgBox(){
   return`<div class="bgbox"><div class="small muted" style="margin-bottom:8px">Quer uma foto sua de fundo? Escolha até 4 imagens; elas ficam só neste aparelho.</div>
    <div class="row" style="flex-wrap:wrap;gap:8px"><button class="bgt ${BG.sel<0?"on":""}" data-a="bgsel" data-i="-1">Padrão</button>
@@ -627,6 +660,7 @@ function vCfg(){
    <div style="margin-top:10px"><label class="f" for="cr">Descanso padrão (segundos)</label><input id="cr" inputmode="numeric" data-f="cfg" data-k="rest" value="${esc(c.rest)}"></div>
    <div class="note">Gasto base (TMB) pela fórmula de Mifflin-St Jeor${t?": "+fmt(t,0)+" kcal/dia (peso atual "+fmt(latestW())+" kg)":" — falta altura, idade ou peso"}. Calorias do treino = MET × peso × horas, uma estimativa.</div></div>
   <div class="card"><h2 style="margin-bottom:6px">Fundo do app</h2>${bgBox()}</div>
+  ${themeCard()}
   <div class="card"><h2 style="margin-bottom:6px">Meu plano</h2><div class="small muted">Refaça o questionário para gerar um novo plano. O histórico e os pesos continuam.</div><div class="row" style="margin-top:10px"><button class="btn-p" data-a="redo">Refazer meu plano</button></div></div>
   <div class="card"><h2 style="margin-bottom:6px">Dados</h2>
    <div class="small muted">Seus registros ficam salvos neste aparelho, no navegador. Limpar os dados do navegador apaga tudo, então use o backup abaixo de vez em quando.</div>
@@ -797,6 +831,7 @@ function volOf(a){let v=0;a.ex.forEach((e,i)=>a.sets[i].forEach(s=>{if(s.done){c
 function act(a,b){
   const D=b.dataset,A=S.active;
   switch(a){
+   case"thpre":{THEME={...TPRE[+D.i][1]};saveTheme();applyTheme();render();return}
    case"reload":location.reload();return;
    case"cheerok":$("#cheer").hidden=true;return;
    case"aadd":ui.pickA={mode:"add"};ui.exo=null;ui.view="ex";render();window.scrollTo(0,0);return;
@@ -881,6 +916,7 @@ function saveWorkout(){
 document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b)act(b.dataset.a,b)});
 document.addEventListener("input",e=>{
   const t=e.target,f=t.dataset&&t.dataset.f;if(!f)return;const A=S.active;
+  if(f==="theme"){THEME[t.dataset.k]=t.value.toLowerCase();saveTheme();applyTheme();return}
   if(f==="exq"){ui.exq=t.value;const l=$("#exl");if(l)l.innerHTML=exList();return}
   if(f==="ob"){ui.ob[t.dataset.k]=t.value;return}
   if(f==="kg"||f==="reps"){A.sets[+t.dataset.i][+t.dataset.j][f]=t.value;putActive()}
@@ -890,13 +926,14 @@ document.addEventListener("input",e=>{
 });
 document.addEventListener("change",e=>{
   const t=e.target,f=t.dataset&&t.dataset.f;if(!f)return;
+  if(f==="theme"){THEME[t.dataset.k]=t.value.toLowerCase();saveTheme();applyTheme();return}
   if(f==="bgfile"){const fs=[...t.files];t.value="";if(fs.length)addBg(fs);return}
   if(f==="exp"){const d=S.cfg.plan.find(x=>x.id===ui.edit);d.ex[+t.dataset.i].p=t.value;putCfg();render()}
   else if(f==="dname"||f==="exn")putCfg();
   else if(f==="cfg"){const k=t.dataset.k;let v=t.value;if(k==="sex")S.cfg.sex=v;else{v=num(v);S.cfg[k]=isFinite(v)?v:null;if(k==="rest"&&!S.cfg.rest)S.cfg.rest=90}putCfg()}
 });
 
-loadLocal();loadBg();applyBg();if(!S.cfg.profile)ui.ob=newOb();render();initCloud();
+loadLocal();loadBg();applyBg();loadTheme();applyTheme();if(!S.cfg.profile)ui.ob=newOb();render();initCloud();
 try{if("serviceWorker" in navigator&&/^https?:/.test(location.protocol)){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register("sw.js");navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had){const u=$("#upd");if(u)u.hidden=false}})}}catch(e){}
 })();
 </script>
