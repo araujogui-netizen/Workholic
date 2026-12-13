@@ -128,7 +128,7 @@ svg.chart .dt{fill:var(--accent)}
 #cheer h2{font-size:24px;margin:4px 0 8px;color:var(--accent)}#cheer p{margin:6px 0}#cheer button{margin-top:14px;width:100%}
 #upd{position:fixed;top:8px;left:12px;right:12px;z-index:60;max-width:536px;margin:0 auto}#upd button{width:100%;background:var(--accent);color:#fff;font-weight:600;border:none;box-shadow:0 4px 16px rgba(0,0,0,.25)}
 #bgimg{position:fixed;inset:0;z-index:-1;background-size:cover;background-position:center}
-#bgimg::after{content:"";position:absolute;inset:0;background:rgba(255,255,255,.22)}
+#bgimg::after{content:"";position:absolute;inset:0;background:rgba(255,255,255,.06)}
 body.cbg{background:transparent!important}
 .bgt{width:56px;height:56px;border-radius:12px;background-size:cover;background-position:center;padding:0;font-size:12px;min-height:56px;border:2px solid var(--line)}.bgt.on{border-color:var(--accent)}
 .bgw{position:relative;display:inline-block}.bgx{position:absolute;top:-8px;right:-8px;width:26px;height:26px;min-height:26px;padding:0;border-radius:50%;font-size:12px;background:var(--surface2);color:var(--fg)}
@@ -471,19 +471,30 @@ function weekCard(){
 }
 
 /* ---------- fundo personalizado ---------- */
-const BGK="fit.plan.bg";let BG={list:[],sel:-1};
-function loadBg(){try{const j=JSON.parse(localStorage.getItem(BGK)||"null");if(j&&Array.isArray(j.list)){BG.list=j.list.filter(x=>typeof x==="string"&&x.startsWith("data:image/")).slice(0,4);BG.sel=Math.min(+j.sel||-1,BG.list.length-1)}}catch(e){}}
-function saveBg(){try{localStorage.setItem(BGK,JSON.stringify(BG));return true}catch(e){return false}}
-function applyBg(){const el=$("#bgimg");if(!el)return;if(BG.sel>=0&&BG.list[BG.sel]){el.style.backgroundImage='url("'+BG.list[BG.sel]+'")';el.hidden=false;document.body.classList.add("cbg")}else{el.hidden=true;el.style.backgroundImage="";document.body.classList.remove("cbg")}}
-function fileToData(f){return new Promise((res,rej)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{try{const s=Math.min(1,1000/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(im.width*s));c.height=Math.max(1,Math.round(im.height*s));c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL("image/jpeg",.76))}catch(e){rej(e)}};im.onerror=()=>{URL.revokeObjectURL(u);rej()};im.src=u})}
+const BGK="fit.plan.bg2",BGOLD="fit.plan.bg";let BG={ids:[],sel:-1};const BGURL={};
+const idb=()=>new Promise((res,rej)=>{try{const r=indexedDB.open("workholic",1);r.onupgradeneeded=()=>r.result.createObjectStore("bg",{keyPath:"id"});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});
+const idbDo=(mode,fn)=>idb().then(db=>new Promise((res,rej)=>{const tx=db.transaction("bg",mode),rq=fn(tx.objectStore("bg"));tx.oncomplete=()=>res(rq&&rq.result);tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error)}));
+function saveBg(){try{localStorage.setItem(BGK,JSON.stringify(BG))}catch(e){}}
+async function loadBg(){
+  try{const j=JSON.parse(localStorage.getItem(BGK)||"null");if(j&&Array.isArray(j.ids)){BG.ids=j.ids.slice(0,4);BG.sel=+j.sel>=0&&+j.sel<BG.ids.length?+j.sel:-1}}catch(e){}
+  try{const old=JSON.parse(localStorage.getItem(BGOLD)||"null");
+    if(old&&Array.isArray(old.list)&&!BG.ids.length){for(const u of old.list.slice(0,4)){const b=await (await fetch(u)).blob(),id="m"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await idbDo("readwrite",st=>st.put({id,blob:b}));BG.ids.push(id)}
+      BG.sel=BG.ids.length?Math.min(Math.max(+old.sel,0),BG.ids.length-1):-1;saveBg();localStorage.removeItem(BGOLD)}}catch(e){}
+  const keep=[];
+  for(const id of BG.ids){try{const r=await idbDo("readonly",st=>st.get(id));if(r&&r.blob){BGURL[id]=URL.createObjectURL(r.blob);keep.push(id)}}catch(e){}}
+  if(keep.length!==BG.ids.length){const cur=BG.ids[BG.sel];BG.ids=keep;BG.sel=keep.indexOf(cur);saveBg()}
+  applyBg();if(BG.ids.length)render();
+}
+function applyBg(){const el=$("#bgimg");if(!el)return;const u=BG.sel>=0&&BGURL[BG.ids[BG.sel]];if(u){el.style.backgroundImage='url("'+u+'")';el.hidden=false;document.body.classList.add("cbg")}else{el.hidden=true;el.style.backgroundImage="";document.body.classList.remove("cbg")}}
+function fileToBlob(f){return new Promise((res,rej)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{try{const s=Math.min(1,2560/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(im.naturalWidth*s));c.height=Math.max(1,Math.round(im.naturalHeight*s));const g=c.getContext("2d");g.imageSmoothingQuality="high";g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(),"image/jpeg",.9)}catch(e){rej(e)}};im.onerror=()=>{URL.revokeObjectURL(u);rej()};im.src=u})}
 async function addBg(files){
   ui.bgmsg="";
-  for(const f of [...files].slice(0,4)){
-    if(BG.list.length>=4){ui.bgmsg="Limite de 4 fotos. Remova uma para adicionar outra.";break}
-    try{BG.list.push(await fileToData(f));BG.sel=BG.list.length-1}catch(e){ui.bgmsg="Não consegui ler uma das imagens."}
+  for(const f of [...files]){
+    if(BG.ids.length>=4){ui.bgmsg="Limite de 4 fotos. Remova uma para adicionar outra.";break}
+    try{const b=await fileToBlob(f),id="p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await idbDo("readwrite",st=>st.put({id,blob:b}));BGURL[id]=URL.createObjectURL(b);BG.ids.push(id);BG.sel=BG.ids.length-1}
+    catch(e){ui.bgmsg="Não consegui guardar uma das fotos neste aparelho."}
   }
-  if(!saveBg()){BG.list.pop();BG.sel=BG.list.length-1;ui.bgmsg="Sem espaço para guardar essa foto. Remova alguma.";saveBg()}
-  applyBg();if(ui.ob)ui.ob.keep=true;render();
+  saveBg();applyBg();if(ui.ob)ui.ob.keep=true;render();
 }
 const THK="fit.plan.theme";let THEME={};
 const TDEF={accent:"#e6407e",sec:"#2d7fd1",surface:"#fff3b3",ink:"#ffd1e3",bg:"#ffffff",fg:"#2b1b2e"};
@@ -517,8 +528,8 @@ function themeCard(){
 function bgBox(){
   return`<div class="bgbox"><div class="small muted" style="margin-bottom:8px">Quer uma foto sua de fundo? Escolha até 4 imagens; elas ficam só neste aparelho.</div>
    <div class="row" style="flex-wrap:wrap;gap:8px"><button class="bgt ${BG.sel<0?"on":""}" data-a="bgsel" data-i="-1">Padrão</button>
-   ${BG.list.map((u,i)=>`<span class="bgw"><button class="bgt ${BG.sel===i?"on":""}" data-a="bgsel" data-i="${i}" style="background-image:url('${u}')" aria-label="Foto ${i+1}"></button><button class="bgx" data-a="bgdel" data-i="${i}" aria-label="Remover foto ${i+1}">✕</button></span>`).join("")}
-   ${BG.list.length<4?`<label class="btn-lbl">+ Foto<input type="file" accept="image/*" multiple data-f="bgfile" hidden></label>`:""}</div>
+   ${BG.ids.map((id,i)=>`<span class="bgw"><button class="bgt ${BG.sel===i?"on":""}" data-a="bgsel" data-i="${i}" style="background-image:url('${BGURL[id]||""}')" aria-label="Foto ${i+1}"></button><button class="bgx" data-a="bgdel" data-i="${i}" aria-label="Remover foto ${i+1}">✕</button></span>`).join("")}
+   ${BG.ids.length<4?`<label class="btn-lbl">+ Foto<input type="file" accept="image/*" multiple data-f="bgfile" hidden></label>`:""}</div>
    ${ui.bgmsg?`<div class="note down">${esc(ui.bgmsg)}</div>`:""}</div>`;
 }
 
@@ -856,7 +867,7 @@ function act(a,b){
      if(ui.pick){ui.pick=null;ui.view="treino";ui.edit=d.id;ui.exo=null;ui.exmsg=""}else ui.exmsg="Adicionado a "+d.name+".";
      render();window.scrollTo(0,0);return}
    case"bgsel":BG.sel=+D.i;saveBg();applyBg();if(ui.ob)ui.ob.keep=true;render();return;
-   case"bgdel":{const i=+D.i;BG.list.splice(i,1);if(BG.sel===i)BG.sel=-1;else if(BG.sel>i)BG.sel--;saveBg();applyBg();if(ui.ob)ui.ob.keep=true;render();return}
+   case"bgdel":{const i=+D.i,id=BG.ids[i];BG.ids.splice(i,1);if(BG.sel===i)BG.sel=-1;else if(BG.sel>i)BG.sel--;if(id){idbDo("readwrite",st=>st.delete(id)).catch(()=>{});try{URL.revokeObjectURL(BGURL[id])}catch(e){}delete BGURL[id]}saveBg();applyBg();if(ui.ob)ui.ob.keep=true;render();return}
    case"flip":{const t=D.s==="0"?"1":"0";b.dataset.s=t;b.src="ex/"+D.id+"-"+t+".jpg";return}
    case"ob":obSet(D.k,D.v);return;
    case"obnext":obNext();return;
@@ -933,7 +944,7 @@ document.addEventListener("change",e=>{
   else if(f==="cfg"){const k=t.dataset.k;let v=t.value;if(k==="sex")S.cfg.sex=v;else{v=num(v);S.cfg[k]=isFinite(v)?v:null;if(k==="rest"&&!S.cfg.rest)S.cfg.rest=90}putCfg()}
 });
 
-loadLocal();loadBg();applyBg();loadTheme();applyTheme();if(!S.cfg.profile)ui.ob=newOb();render();initCloud();
+loadLocal();loadTheme();applyTheme();loadBg();if(!S.cfg.profile)ui.ob=newOb();render();initCloud();
 try{if("serviceWorker" in navigator&&/^https?:/.test(location.protocol)){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register("sw.js");navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had){const u=$("#upd");if(u)u.hidden=false}})}}catch(e){}
 })();
 </script>
